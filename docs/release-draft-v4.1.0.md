@@ -2,6 +2,22 @@
 
 **Status:** local source draft; no tag, publication, or deployment.
 
+## Staging results — 2026-12-14
+
+| Gate | Result |
+|---|---|
+| Disposable Ubuntu host install, decoder, MQTT publish/receive, upgrade-preservation, uninstall | PASS |
+| Home Assistant 2026.8.1 / Python 3.14 test suite | 22 passed at the first candidate commit; three added regional station cases passed in a focused run |
+| Python 3.14 compilation and Ruff; Ubuntu shellcheck | PASS |
+| Official hassfest on a disposable copy | PASS, one valid integration |
+| NWS snapshot and regional/partial-county suggestions | PASS for Alabama, New York, California, and Texas samples; 1,035 validated stations |
+| Added-content private-data pattern scan; MIT and NWS attribution | PASS |
+| HACS action on this exact candidate | Pending: action requires a hosted candidate repository |
+| Isolated MQTT plus Home Assistant event-bus staging | PASS: a disposable broker fed the integration runtime and real HA 2026.8.1 bus; synthetic retained restore raised no new alert, live warning fired, RWT kept its actual Test label despite effective urgency promotion, and expiry fired |
+| Independent real receiver and HA staging | Pending: no spare receiver was documented or attached on the control host; live radios were left untouched |
+
+The event-bus smoke did not install the integration through HACS or attach an RTL-SDR. The release remains gated by an independent real receiver and HA installation check, plus the exact-candidate HACS action. Do not publish or describe real RF/HA behavior as verified from these results. The text-only HACS badge is an unofficial local asset linked to the setup instructions.
+
 ## What changed
 
 - The first-run guide and numbered host check show plain PASS, WARN, and FAIL results with next steps. The service stays stopped after a fresh install, including an install with a supplied configuration, until `sudo nwrctl enable` is run.
