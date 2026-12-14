@@ -1,6 +1,6 @@
 # Changelog
 
-## 4.1.0 - draft
+## 4.1.0 - 2026-12-14
 
 - Add a guided, explicit-enable first run and a plain-language host check.
 - Verify MQTT login and test-topic publish/receipt rather than TCP reachability alone.

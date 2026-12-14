@@ -10,7 +10,7 @@ RTL-SDR -> Linux parser -> MQTT -> Home Assistant integration
 
 The parser decodes SAME/EAS headers, publishes validated alert JSON, and hosts a live MP3 stream. The Home Assistant integration restores retained alert state without replaying old automation events.
 
-## v4.1 release draft highlights
+## v4.1 highlights
 
 - One-command host installer for Debian, Ubuntu, and Raspberry Pi OS on x86_64 and ARM.
 - Safe upgrades that preserve `config.env` and restart only an already enabled service.
