@@ -1,4 +1,4 @@
-# HA-NWR-SDR v4
+# HA-NWR-SDR
 
 Local NOAA Weather Radio alerting for Home Assistant using an RTL-SDR, MQTT, and a small Debian-family Linux host.
 
@@ -8,12 +8,13 @@ RTL-SDR -> Linux parser -> MQTT -> Home Assistant integration
 
 The parser decodes SAME/EAS headers, publishes validated alert JSON, and hosts a live MP3 stream. The Home Assistant integration restores retained alert state without replaying old automation events.
 
-## v4 highlights
+## v4.1 release draft highlights
 
 - One-command host installer for Debian, Ubuntu, and Raspberry Pi OS on x86_64 and ARM.
-- Safe upgrades that preserve `config.env` and restart only an already configured service.
+- Safe upgrades that preserve `config.env` and restart only an already enabled service.
 - `nwrctl` management CLI for checks, status, logs, configuration, and service control.
-- Fresh installs remain stopped until MQTT credentials are configured.
+- Fresh installs remain stopped until you explicitly enable them.
+- A dated offline NWS station list suggests transmitters that list your confirmed SAME county code.
 
 ## v3 radio and Home Assistant improvements
 
@@ -37,20 +38,38 @@ The parser decodes SAME/EAS headers, publishes validated alert JSON, and hosts a
 
 SAME JSON includes the event code, originator, county codes, station, issued/received/expiry timestamps, duration, and raw SAME header.
 
-## Install the Linux or Raspberry Pi host
+## Quick Start: Linux or Raspberry Pi host
 
-Clone the repository on a Debian, Ubuntu, or Raspberry Pi OS host and run:
+Use a Debian, Ubuntu, or Raspberry Pi OS host with an RTL-SDR. Clone this repository, then follow these steps:
 
 ```bash
 sudo ./install.sh install
+sudo nwrctl guide
+```
+
+**Choose a transmitter.** Confirm your six-digit SAME county code at the [NWS station search](https://www.weather.gov/nwr/station_search). The offline helper can rank stations that list that code; coordinates are optional and stay on this host:
+
+```bash
+sudo nwrctl stations --county 001073 --lat 33.5 --lon -86.8
+```
+
+**Configure and check.** Review the suggested frequency and county code, then set your own MQTT login. The check sends a non-retained message to a dedicated test topic and confirms it comes back. It does not publish a weather alert.
+
+```bash
 sudo nwrctl edit
 sudo nwrctl check
+```
+
+**Enable only after reviewing the settings.** A successful check confirms the MQTT data path, but radio reception still needs an actual signal or scheduled test.
+
+```bash
 sudo nwrctl enable
+sudo nwrctl logs
 ```
 
 The installer adds the native RTL-SDR, SAME decoder, audio, Python, and MQTT tools; creates the unprivileged `nwr` account; builds an isolated Python environment; installs the systemd service; and prevents the DVB driver from claiming the radio. A reboot is recommended after the first install.
 
-To install a completed configuration and start immediately:
+To copy a completed configuration on a fresh install while leaving the service stopped:
 
 ```bash
 sudo ./install.sh install --config /path/to/config.env
@@ -63,7 +82,7 @@ git pull --ff-only
 sudo ./install.sh update
 ```
 
-Run `nwrctl help` for management commands. `nwrctl check` does not print the MQTT password.
+Run `nwrctl help` for management commands. Checks never print the MQTT password. An existing configuration is protected from `--config` replacement; use `sudo nwrctl edit` to change it.
 
 ### Manual installation
 
@@ -149,6 +168,7 @@ The integration intentionally does not assume particular speakers, phones, light
 - [Configuration guide](CONFIGURATION.md)
 - [Home Assistant integration](docs/integration.md)
 - [Audio streaming](docs/audio_streaming.md)
+- [Dashboard and notification draft](docs/home-assistant-display-and-notification-draft.md)
 - [v4 architecture](docs/architecture.md)
 
 The old YAML event bridge was removed in v3 because it duplicated integration events and could not reliably model concurrent alerts. Use the custom integration as the supported Home Assistant interface.

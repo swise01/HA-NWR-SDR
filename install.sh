@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-INSTALLER_VERSION="4.0.0"
+INSTALLER_VERSION="4.1.0"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INSTALL_DIR="/opt/nwr"
 VENV_DIR="/opt/nwr_venv"
@@ -24,7 +24,7 @@ Usage:
   ./install.sh version
 
 Options:
-  --config PATH     Install a completed config.env and enable the service
+  --config PATH     Copy a completed config.env on a fresh install
   --skip-packages   Do not run apt-get
   --no-start        Install files without enabling or restarting the service
   --dry-run         Print the installation plan without changing the host
@@ -79,7 +79,10 @@ require_sources() {
     "$ROOT_DIR/pi/nwr_parser.service" \
     "$ROOT_DIR/pi/requirements.txt" \
     "$ROOT_DIR/pi/config.env.example" \
-    "$ROOT_DIR/pi/nwrctl"; do
+    "$ROOT_DIR/pi/nwrctl" \
+    "$ROOT_DIR/pi/nwr_mqtt_check.py" \
+    "$ROOT_DIR/pi/station_picker.py" \
+    "$ROOT_DIR/pi/stations.json"; do
     [[ -f "$source" ]] || die "Missing release file: $source"
   done
 }
@@ -133,6 +136,9 @@ install_python() {
 install_runtime() {
   log "Installing NWR runtime, service, and management CLI"
   run install -o root -g nwr -m 0750 "$ROOT_DIR/pi/nwr_parser.py" "$INSTALL_DIR/nwr_parser.py"
+  run install -o root -g nwr -m 0750 "$ROOT_DIR/pi/nwr_mqtt_check.py" "$INSTALL_DIR/nwr_mqtt_check.py"
+  run install -o root -g root -m 0755 "$ROOT_DIR/pi/station_picker.py" "$INSTALL_DIR/station_picker.py"
+  run install -o root -g root -m 0644 "$ROOT_DIR/pi/stations.json" "$INSTALL_DIR/stations.json"
   run install -o root -g nwr -m 0640 "$ROOT_DIR/pi/requirements.txt" "$INSTALL_DIR/requirements.txt"
   run install -o root -g root -m 0644 "$ROOT_DIR/pi/nwr_parser.service" "$SERVICE_FILE"
   run install -o root -g root -m 0755 "$ROOT_DIR/pi/nwrctl" "$CLI_FILE"
@@ -142,6 +148,7 @@ install_config() {
   local fresh=false
   if [[ -n "$SOURCE_CONFIG" ]]; then
     [[ -r "$SOURCE_CONFIG" ]] || die "Cannot read config: $SOURCE_CONFIG"
+    [[ ! -e "$CONFIG_FILE" ]] || die "Existing config is protected; edit it with sudo nwrctl edit"
     run install -o root -g nwr -m 0640 "$SOURCE_CONFIG" "$CONFIG_FILE"
   elif [[ ! -e "$CONFIG_FILE" ]]; then
     fresh=true
@@ -165,15 +172,15 @@ activate_service() {
     log "Service activation skipped by --no-start"
     return
   fi
-  if { "$fresh_config" && [[ -z "$SOURCE_CONFIG" ]]; } || ! config_ready; then
+  if "$fresh_config" || ! config_ready; then
     log "Installation complete; service remains stopped until config.env is configured"
-    log "Next: sudo nwrctl edit && sudo nwrctl enable"
+    log "Next: sudo nwrctl guide"
     return
   fi
   if systemctl is-enabled --quiet nwr.service 2>/dev/null; then
     run systemctl restart nwr.service
   else
-    run systemctl enable --now nwr.service
+    log "Service stays stopped until you run sudo nwrctl enable"
   fi
 }
 
@@ -182,6 +189,9 @@ install_all() {
   require_supported_host
   require_sources
   require_root
+  if [[ -n "$SOURCE_CONFIG" && -e "$CONFIG_FILE" ]]; then
+    die "Existing config is protected; edit it with sudo nwrctl edit"
+  fi
   install_packages
   install_account
   install_driver_policy
@@ -192,7 +202,7 @@ install_all() {
   fi
   activate_service "$fresh_config"
   log "HA-NWR-SDR host runtime $INSTALLER_VERSION installed"
-  log "Run: sudo nwrctl check"
+  log "Run: sudo nwrctl guide"
 }
 
 uninstall_all() {
@@ -202,7 +212,7 @@ uninstall_all() {
   if systemctl list-unit-files nwr.service --no-legend 2>/dev/null | grep -q '^nwr.service'; then
     run systemctl disable --now nwr.service
   fi
-  run rm -f "$SERVICE_FILE" "$CLI_FILE" "$INSTALL_DIR/nwr_parser.py" "$INSTALL_DIR/requirements.txt"
+  run rm -f "$SERVICE_FILE" "$CLI_FILE" "$INSTALL_DIR/nwr_parser.py" "$INSTALL_DIR/nwr_mqtt_check.py" "$INSTALL_DIR/station_picker.py" "$INSTALL_DIR/stations.json" "$INSTALL_DIR/requirements.txt"
   run rm -rf "$VENV_DIR"
   run systemctl daemon-reload
   log "Preserved $CONFIG_FILE and the nwr account; native packages were not removed"

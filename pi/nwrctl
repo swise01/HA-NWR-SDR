@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-VERSION="4.0.0"
+VERSION="4.1.0"
 SERVICE="nwr.service"
 CONFIG="${NWR_CONFIG:-/opt/nwr/config.env}"
 VENV="/opt/nwr_venv"
+CHECK_SCRIPT="${NWR_CHECK_SCRIPT:-/opt/nwr/nwr_mqtt_check.py}"
 
 usage() {
   cat <<'EOF'
@@ -15,6 +16,8 @@ Usage: nwrctl COMMAND
 Commands:
   status        Show service status
   check         Validate the host, configuration, and service
+  guide         Show the first-run steps
+  stations      Suggest transmitters: sudo nwrctl stations --county 001073 [--lat 33.5 --lon -86.8]
   logs          Follow service logs
   start         Start the service
   stop          Stop the service
@@ -36,69 +39,96 @@ need_root() {
 
 config_value() {
   local key=$1
-  sed -n "s/^${key}=//p" "$CONFIG" 2>/dev/null | head -n 1
+  sed -n "/^${key}=/{s/^${key}=//;p;q;}" "$CONFIG" 2>/dev/null
 }
 
 check_host() {
-  local failures=0 command mqtt_host mqtt_port
-  printf 'HA-NWR-SDR host check\n'
-  for command in rtl_fm multimon-ng ffmpeg nc python3; do
+  local failures=0 command decoder_output
+  printf 'HA-NWR-SDR setup check\n'
+  printf '1. Radio tools\n'
+  for command in rtl_fm multimon-ng ffmpeg python3; do
     if command -v "$command" >/dev/null; then
-      printf '  ok   %s\n' "$command"
+      printf '  PASS %s available\n' "$command"
     else
-      printf '  FAIL %s is missing\n' "$command"
+      printf '  FAIL %s missing; install the host packages\n' "$command"
       failures=$((failures + 1))
     fi
   done
-  if multimon-ng -a EAS -t raw /dev/null 2>&1 | grep -q 'EAS'; then
-    printf '  ok   multimon-ng EAS decoder\n'
+  if command -v multimon-ng >/dev/null && decoder_output=$(multimon-ng -a EAS -t raw /dev/null 2>&1) && [[ "$decoder_output" == *EAS* ]]; then
+    printf '  PASS EAS decoder available\n'
   else
-    printf '  FAIL multimon-ng lacks the EAS decoder\n'
+    printf '  FAIL EAS decoder unavailable; check multimon-ng installation\n'
     failures=$((failures + 1))
   fi
-  if [[ -x "$VENV/bin/python3" ]] && "$VENV/bin/python3" -c 'import paho.mqtt.client, dotenv' 2>/dev/null; then
-    printf '  ok   Python environment\n'
+  if [[ -d /sys/bus/usb/devices ]] && grep -qlx '0bda' /sys/bus/usb/devices/*/idVendor 2>/dev/null; then
+    printf '  PASS RTL USB vendor detected (reception still unverified)\n'
   else
-    printf '  FAIL Python environment\n'
+    printf '  WARN RTL-SDR not detected in USB inventory; connect the receiver before enabling\n'
+  fi
+  printf '2. Private settings\n'
+  if [[ -x "$VENV/bin/python3" ]] && "$VENV/bin/python3" -c 'import paho.mqtt.client, dotenv' 2>/dev/null; then
+    printf '  PASS Python environment\n'
+  else
+    printf '  FAIL Python environment; rerun the installer\n'
     failures=$((failures + 1))
   fi
   if [[ -r "$CONFIG" ]]; then
-    printf '  ok   %s\n' "$CONFIG"
+    printf '  PASS configuration readable\n'
     if [[ $(config_value MQTT_PASS) == change-me ]]; then
-      printf '  FAIL MQTT_PASS still uses the example value\n'
+      printf '  FAIL MQTT password is still the example value; run sudo nwrctl edit\n'
       failures=$((failures + 1))
     fi
   else
-    printf '  FAIL %s is unreadable\n' "$CONFIG"
+    printf '  FAIL configuration unreadable; run sudo nwrctl edit\n'
     failures=$((failures + 1))
   fi
-  mqtt_host=$(config_value MQTT_HOST)
-  mqtt_port=$(config_value MQTT_PORT)
-  if [[ -n "$mqtt_host" ]] && nc -z -w 3 "$mqtt_host" "${mqtt_port:-1883}" 2>/dev/null; then
-    printf '  ok   MQTT broker reachable at %s:%s\n' "$mqtt_host" "${mqtt_port:-1883}"
+  printf '3. MQTT data path\n'
+  if [[ -x "$VENV/bin/python3" && -r "$CONFIG" ]]; then
+    if "$VENV/bin/python3" "$CHECK_SCRIPT" "$CONFIG"; then
+      printf '  PASS broker login, subscribe, publish, and receipt\n'
+    else
+      printf '  FAIL MQTT data path; check broker address, login, TLS, and topic permissions\n'
+      failures=$((failures + 1))
+    fi
   else
-    printf '  FAIL MQTT broker is unreachable\n'
+    printf '  FAIL MQTT data path unavailable until Python and configuration are ready\n'
     failures=$((failures + 1))
   fi
+  printf '4. Service\n'
   if systemctl is-active --quiet "$SERVICE"; then
-    printf '  ok   %s active\n' "$SERVICE"
+    printf '  PASS %s active\n' "$SERVICE"
   else
-    printf '  WARN %s is not active\n' "$SERVICE"
+    printf '  WARN %s is stopped; run sudo nwrctl enable after reviewing settings\n' "$SERVICE"
   fi
   if ((failures > 0)); then
     printf '%d required check(s) failed\n' "$failures" >&2
     return 1
   fi
-  printf 'All required checks passed\n'
+  printf 'All required checks passed. Confirm frequency and counties, then run sudo nwrctl enable.\n'
+}
+
+guide() {
+  cat <<'EOF'
+HA-NWR-SDR first run
+1. Connect the RTL-SDR and reboot if the installer changed the DVB driver policy.
+2. Run sudo nwrctl edit. Set frequency, SAME county codes, and MQTT login.
+   If unsure, use sudo nwrctl stations --county YOUR_SAME_CODE [--lat LAT --lon LON].
+3. Run sudo nwrctl check. PASS means broker publish and receipt worked;
+   a USB PASS does not prove radio reception.
+4. Review settings, then run sudo nwrctl enable.
+5. Watch sudo nwrctl logs for an actual radio signal before relying on alerts.
+EOF
 }
 
 command=${1:-help}
 case "$command" in
   status) systemctl --no-pager --full status "$SERVICE" ;;
-  check) check_host ;;
+  check) need_root "$command"; check_host ;;
+  guide) guide ;;
+  stations) need_root "$command"; shift; python3 "${NWR_STATION_PICKER:-/opt/nwr/station_picker.py}" "$@" ;;
   logs) journalctl -u "$SERVICE" -f ;;
   start|stop|restart) need_root "$command"; systemctl "$command" "$SERVICE" ;;
-  enable) need_root "$command"; systemctl enable --now "$SERVICE" ;;
+  enable) need_root "$command"; check_host && systemctl enable --now "$SERVICE" ;;
   disable) need_root "$command"; systemctl disable --now "$SERVICE" ;;
   edit)
     need_root "$command"

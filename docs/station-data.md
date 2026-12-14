@@ -1,0 +1,7 @@
+# Station data provenance
+
+`pi/stations.json` is a normalized snapshot retrieved on **2026-12-14** from the [National Weather Service NWR station data](https://www.weather.gov/source/nwr/JS/ccl-data.js), linked from the [NWR station search](https://www.weather.gov/nwr/station_search). The source contained 1,036 rows; one empty placeholder was omitted, leaving 1,035 validated stations. This repository's MIT license covers its software. NWS source information is attributed separately and is not claimed as project-owned content; see the [NWS data-use notice](https://www.weather.gov/disclaimer).
+
+The snapshot keeps call sign, station name/state, frequency, coordinates, status, and covered SAME codes with county names and partial-county remarks. SAME codes remain six-character strings so leading zeros survive. The builder parses only the JSON array assigned to `cclData`; it never runs the source JavaScript. It validates station and county fields before replacement. No map tiles, page scripts, NWS logos, or other site assets are bundled. The project is unaffiliated with NOAA/NWS.
+
+To refresh intentionally, run `python3 pi/station_picker.py --refresh` in a source checkout, review the resulting diff and the current [NWS station search](https://www.weather.gov/nwr/station_search), then run the tests. Installation and first-run checks never refresh the snapshot or send a user's coordinates to NWS. The date and status are advisory; transmitter coverage, outages, partial county alerting, and radio reception can change independently of this file.

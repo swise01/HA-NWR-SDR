@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.1.0 - draft
+
+- Add a guided, explicit-enable first run and a plain-language host check.
+- Verify MQTT login and test-topic publish/receipt rather than TCP reachability alone.
+- Fix the EAS decoder audit's `pipefail`/SIGPIPE risk.
+- Bundle a dated, normalized NWS station list and offline county-first station picker.
+- Protect existing configuration from accidental `--config` replacement.
+
 ## 4.0.0 - 2026-08-09
 
 ### Linux and Raspberry Pi hosts
