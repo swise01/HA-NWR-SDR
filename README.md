@@ -1,5 +1,7 @@
 # HA-NWR-SDR
 
+[![Home Assistant integration via HACS](assets/hacs-integration.svg)](docs/integration.md)
+
 Local NOAA Weather Radio alerting for Home Assistant using an RTL-SDR, MQTT, and a small Debian-family Linux host.
 
 ```text
