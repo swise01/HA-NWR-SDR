@@ -108,7 +108,7 @@ def main() -> int:
         return 1
     for _, km, station, matches in rows[:10]:
         distance = f"; {km:.0f} km away" if math.isfinite(km) else ""
-        remark = "; partial: " + ", ".join(c["remarks"] for c in matches if c["remarks"]) if any(c["remarks"] for c in matches) else ""
+        remark = "; coverage note: " + ", ".join(c["remarks"] for c in matches if c["remarks"]) if any(c["remarks"] for c in matches) else ""
         print(f"{station['callsign']} {station['name']}, {station['state']}: {station['frequency_mhz']} MHz; {station['status']}{distance}{remark}")
     print("Choose and confirm a station, then set SDR_FREQUENCY and FIPS_FILTER manually in sudo nwrctl edit.")
     return 0

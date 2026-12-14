@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from pi.station_picker import SNAPSHOT, distance_km, normalize
 
 
@@ -41,3 +43,25 @@ def test_distance_and_confirmed_county_selection() -> None:
     assert result.returncode == 0
     assert "KIH54 Birmingham" in result.stdout.splitlines()[1]
     assert "reception unverified" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("county", "lat", "lon", "expected"),
+    (
+        ("036017", "42.1", "-75.9", "WXL38 Binghamton"),
+        ("006037", "34.05", "-118.25", "KWO37 Los Angeles"),
+        ("048201", "29.76", "-95.37", "KGG68 Tomball"),
+    ),
+)
+def test_regional_county_suggestions(county: str, lat: str, lon: str, expected: str) -> None:
+    result = subprocess.run(
+        [sys.executable, "pi/station_picker.py", "--county", county, "--lat", lat, "--lon", lon],
+        cwd=Path(__file__).parents[1],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0
+    assert expected in result.stdout.splitlines()[1]
+    if county == "036017":
+        assert "coverage note: CENTRAL/S" in result.stdout
