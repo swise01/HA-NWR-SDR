@@ -1,5 +1,7 @@
 # HA-NWR-SDR
 
+<img src="custom_components/nwr_sdr/brand/icon.png" width="96" height="96" alt="HA-NWR-SDR radio icon">
+
 [![Home Assistant integration via HACS](assets/hacs-integration.svg)](docs/integration.md)
 
 Local NOAA Weather Radio alerting for Home Assistant using an RTL-SDR, MQTT, and a small Debian-family Linux host.
